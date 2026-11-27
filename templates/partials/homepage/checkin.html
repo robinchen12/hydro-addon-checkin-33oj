@@ -1,0 +1,198 @@
+<div class="section side">
+	<div class="section__header">
+		<h1 class="section__title">今日运势</h1>
+	</div>
+	<div class="section__body typo" style="text-align: center">
+		{% if UserContext._id != 0 %}
+			{% if payload.luck_today == UserContext.checkin_time %}
+				<!-- 添加用户ID数据属性 -->
+				<div id="user-context" data-user-id="{{ UserContext._id }}" style="display: none;"></div>
+				
+				{% if payload.luck_vip.includes(UserContext._id) %}
+					<h1 style="font-weight: bold; color:{{ payload.luck_type[0].color }};">
+						§ 天天大吉 §
+					</h1>
+				{% else %}
+					<h1 style="font-weight: bold; color:{{ payload.luck_type[UserContext.checkin_luck].color }};">
+						§ {{ payload.luck_type[UserContext.checkin_luck].text }} §
+					</h1>
+				{% endif %}
+			<p>已连续打卡 {{ UserContext.checkin_cnt_now }} 天，累计打卡 {{ UserContext.checkin_cnt_all }} 天</p>
+			
+			<!-- 新增的宜忌区域 -->
+			<div class="luck-suggestion">
+				<div class="luck-item">
+					<span class="luck-label">宜</span>
+					<span id="luck-suitable" class="luck-content"></span>
+				</div>
+				<div class="luck-item">
+					<span class="luck-label">忌</span>
+					<span id="luck-avoid" class="luck-content"></span>
+				</div>
+			</div>
+			
+			<!-- 新增的鼓励语句 -->
+			<div id="luck-encourage" class="luck-encourage"></div>
+			
+			{% else %}
+				<a href="/checkin" class="expanded button">
+					<span class="icon icon-feeling-lucky"> </span>
+					抽取今日运势
+				</a>
+			{% endif %}
+		{% else %}
+			<p>登录后可抽取</p>
+		{% endif %}
+	</div>
+</div>
+
+<script>
+// 每日固定内容数组
+const suitableItems = [
+	"刷算法题", "重构代码", "学习新框架", "写技术博客", "参加编程比赛",
+	"结对编程", "优化性能", "贡献开源", "写单元测试", "学习设计模式",
+	"阅读源码", "调试代码", "重构项目", "学习新技术", "写技术文档",
+	"做代码审查", "尝试新工具", "学习架构", "练习快捷键", "写自动化脚本"
+];
+
+const avoidItems = [
+	"复制粘贴", "拖延提交", "过度设计", "忽视警告", "硬编码密码",
+	"重复造轮子", "熬夜编码", "忽略文档", "过早优化", "过度承诺",
+	"忽略测试", "忽视安全", "拒绝沟通", "闭门造车", "逃避重构",
+	"拒绝学习", "忽视错误", "过度依赖", "盲目跟风", "忽略版本控制"
+];
+
+const encouragePhrases = [
+	"坚持编程，每一行代码都是通往大神的阶梯！",
+	"代码如诗，键盘为笔，写出你的精彩篇章！",
+	"编程之路没有捷径，但每一步都算数！",
+	"调试的艰辛终将过去，AC的喜悦即将到来！",
+	"算法是思想的体操，数据结构是程序的骨架！",
+	"不要害怕BUG，每个错误都是成长的机会！",
+	"今天的努力，是明天高效代码的基石！",
+	"编程如登山，坚持攀登才能看到更美的风景！",
+	"代码质量决定程序高度，学习态度决定成长速度！",
+	"保持好奇心，探索编程世界的无限可能！",
+	"每一次提交都是进步，每一次重构都是升华！",
+	"编程是解决问题的艺术，坚持是掌握艺术的钥匙！",
+	"在代码的海洋里，坚持是抵达彼岸的航船！",
+	"算法与数据结构是编程的内功，日日修炼终成高手！",
+	"编程如修行，bug如心魔，调试即悟道！"
+];
+
+// 基于用户ID和日期的种子生成器
+function getDailySeed(userId) {
+	const today = new Date();
+	// 组合用户ID和日期生成唯一种子
+	return userId * 100000000 + today.getFullYear() * 10000 + 
+	       (today.getMonth() + 1) * 100 + today.getDate();
+}
+
+// 基于种子的随机选择器
+function seededRandom(seed) {
+	seed = Math.sin(seed) * 10000;
+	return seed - Math.floor(seed);
+}
+
+// 获取每日固定内容
+function getDailyContent(seed) {
+	// 使用不同的偏移量生成三个独立选择
+	const suitableIndex = Math.floor(seededRandom(seed) * suitableItems.length);
+	const avoidIndex = Math.floor(seededRandom(seed * 2) * avoidItems.length);
+	const encourageIndex = Math.floor(seededRandom(seed * 3) * encouragePhrases.length);
+	
+	return {
+		suitable: suitableItems[suitableIndex],
+		avoid: avoidItems[avoidIndex],
+		encourage: encouragePhrases[encourageIndex]
+	};
+}
+
+// 设置每日固定内容
+document.addEventListener('DOMContentLoaded', function() {
+	const suitableElement = document.getElementById('luck-suitable');
+	const avoidElement = document.getElementById('luck-avoid');
+	const encourageElement = document.getElementById('luck-encourage');
+	
+	// 从隐藏元素获取用户ID
+	const userContext = document.getElementById('user-context');
+	
+	if(suitableElement && avoidElement && encourageElement && userContext) {
+		const userId = parseInt(userContext.dataset.userId);
+		
+		if(userId >= 2) {  // 确保用户ID是有效的整数
+			const seed = getDailySeed(userId);
+			const dailyContent = getDailyContent(seed);
+			
+			suitableElement.textContent = dailyContent.suitable;
+			avoidElement.textContent = dailyContent.avoid;
+			encourageElement.textContent = dailyContent.encourage;
+		} else {
+			// 默认内容（用户ID无效时）
+			suitableElement.textContent = "学习新知识";
+			avoidElement.textContent = "放弃尝试";
+			encourageElement.textContent = "坚持学习，每天进步一点点！";
+		}
+	}
+});
+</script>
+
+<style>
+	/* 新增样式 */
+	.luck-suggestion {
+		margin: 15px 0;
+		display: flex;
+		justify-content: center;
+		gap: 20px;
+	}
+	
+	.luck-item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		min-width: 100px;
+	}
+	
+	.luck-label {
+		font-size: 1.1em;
+		font-weight: bold;
+		margin-bottom: 5px;
+	}
+	
+	.luck-content {
+		padding: 5px 12px;
+		border-radius: 12px;
+		font-size: 0.95em;
+	}
+	
+	.luck-item:nth-child(1) .luck-label {
+		color: #28a745;
+	}
+	
+	.luck-item:nth-child(1) .luck-content {
+		background-color: rgba(40, 167, 69, 0.1);
+		color: #28a745;
+		border: 1px solid rgba(40, 167, 69, 0.3);
+	}
+	
+	.luck-item:nth-child(2) .luck-label {
+		color: #dc3545;
+	}
+	
+	.luck-item:nth-child(2) .luck-content {
+		background-color: rgba(220, 53, 69, 0.1);
+		color: #dc3545;
+		border: 1px solid rgba(220, 53, 69, 0.3);
+	}
+	
+	.luck-encourage {
+		margin-top: 15px;
+		padding: 10px;
+		font-style: italic;
+		color: #17a2b8;
+		font-weight: 500;
+		line-height: 1.4;
+		background-color: rgba(23, 162, 184, 0.05);
+		border-radius: 8px;
+	}
+</style>
